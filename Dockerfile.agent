@@ -11,13 +11,11 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-FROM buildpack-deps:noble AS builder
-
-SHELL ["/bin/bash", "-euxo", "pipefail", "-c"]
+FROM ubuntu:22.04 as builder
 
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update; \
- 	apt-get install -y --no-install-recommends meson python3-jinja2 libfuse3-dev help2man systemd
+ 	apt-get update && apt-get install -y python3 python3-jinja2 python3-setuptools meson wget gcc cmake libfuse2 libfuse-dev uuid-runtime systemd help2man pkg-config
 
 WORKDIR /lxcfs
 ARG LXCFS=6.0.4
@@ -26,21 +24,5 @@ RUN wget -q "https://linuxcontainers.org/downloads/lxcfs/lxcfs-$LXCFS.tar.gz" -O
 RUN meson setup -Dinit-script=systemd --prefix=/usr build/; \
 	meson compile -C build/; \
 	meson install -C build/
-
-WORKDIR /rootfs
-RUN ARCH="$(uname -m)"; \
-	mkdir -p "usr/bin" "usr/lib/$ARCH-linux-gnu/lxcfs" "lib/$ARCH-linux-gnu" "lib64"; \
-    cp "/usr/bin/lxcfs" "usr/bin/"; \
-	cp "/usr/lib/$ARCH-linux-gnu/lxcfs/liblxcfs.so" "usr/lib/$ARCH-linux-gnu/lxcfs/"; \
-	cp "/lib/$ARCH-linux-gnu/libdl.so.2" "lib/$ARCH-linux-gnu/"; \
-	cp "/lib/$ARCH-linux-gnu/libfuse3.so.3" "lib/$ARCH-linux-gnu/"; \
-	cp "/lib/$ARCH-linux-gnu/libgcc_s.so.1" "lib/$ARCH-linux-gnu/"; \
-	cp "/lib/$ARCH-linux-gnu/libpthread.so.0" "lib/$ARCH-linux-gnu/"; \
-	cp "/lib/$ARCH-linux-gnu/libc.so.6" "lib/$ARCH-linux-gnu/"; \
-	cp "/lib/$ARCH-linux-gnu/ld-linux-${ARCH//_/-}.so."* "lib64/"
-
-FROM gcr.io/distroless/base@sha256:201ef9125ff3f55fda8e0697eff0b3ce9078366503ef066653635a3ac3ed9c26
-
-COPY --from=builder /rootfs/ /
 
 ENTRYPOINT [ "lxcfs" ]
